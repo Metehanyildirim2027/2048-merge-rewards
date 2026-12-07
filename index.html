@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>2048 Merge Rewards</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    body {
+      background: #0b1120;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 100dvh;
+      padding: 14px 12px 18px;
+      overflow: hidden;
+    }
+
+    .top-bar {
+      width: 100%;
+      max-width: 380px;
+      display: grid;
+      grid-template-columns: 1fr 1.3fr 1fr;
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: #162035;
+      border: 1px solid #263554;
+      border-radius: 12px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      color: #94a3b8;
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 800;
+      color: #38bdf8;
+      margin-top: 2px;
+    }
+
+    .stat-value.rank {
+      color: #fbbf24;
+      font-size: 14px;
+      line-height: 22px;
+    }
+
+    .stat-value.best {
+      color: #34d399;
+    }
+
+    .title-area {
+      text-align: center;
+      margin: 6px 0;
+    }
+
+    .title-area h1 {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: #ffffff;
+    }
+
+    .badge-toast {
+      display: inline-block;
+      margin-top: 4px;
+      background: #f59e0b;
+      color: #0b1120;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 999px;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: all 0.25s ease;
+    }
+
+    .badge-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .board-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 350px;
+      aspect-ratio: 1 / 1;
+      background: #141e33;
+      border: 2px solid #263554;
+      border-radius: 16px;
+      padding: 10px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .grid {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .cell {
+      background: #0f172a;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 900;
+      color: #f8fafc;
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+
+    .cell[data-val="2"] { background: #1e293b; color: #e2e8f0; }
+    .cell[data-val="4"] { background: #1d4ed8; color: #ffffff; }
+    .cell[data-val="8"] { background: #0284c7; color: #ffffff; }
+    .cell[data-val="16"] { background: #0d9488; color: #ffffff; }
+    .cell[data-val="32"] { background: #059669; color: #ffffff; }
+    .cell[data-val="64"] { background: #65a30d; color: #ffffff; }
+    .cell[data-val="128"] { background: #ca8a04; color: #ffffff; font-size: 21px; }
+    .cell[data-val="256"] { background: #d97706; color: #ffffff; font-size: 21px; }
+    .cell[data-val="512"] { background: #ea580c; color: #ffffff; font-size: 21px; }
+    .cell[data-val="1024"] { background: #dc2626; color: #ffffff; font-size: 18px; }
+    .cell[data-val="2048"] { background: #9333ea; color: #fef08a; font-size: 18px; box-shadow: 0 0 16px #a855f7; }
+    .cell[data-val="4096"] { background: #db2777; color: #ffffff; font-size: 18px; }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 17, 32, 0.9);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      z-index: 10;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h2 {
+      font-size: 24px;
+      font-weight: 900;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+
+    .overlay p {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-bottom: 18px;
+      line-height: 1.45;
+      max-width: 260px;
+    }
+
+    .btn-primary {
+      background: #22c55e;
+      color: #052e16;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 26px;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      letter-spacing: 0.5px;
+      box-shadow: 0 4px 14px rgba(34, 197, 94, 0.35);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .ctrl-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      width: 56px;
+      height: 44px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      color: #f8fafc;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .ctrl-btn:active {
+      background: #334155;
+      transform: scale(0.95);
+    }
+
+    .restart-small {
+      background: transparent;
+      border: 1px solid #334155;
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div class="stat-box">
+      <div class="stat-label">Score</div>
+      <div class="stat-value" id="score">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Reward Rank</div>
+      <div class="stat-value rank" id="rank">Beginner</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Best</div>
+      <div class="stat-value best" id="best">0</div>
+    </div>
+  </div>
+
+  <div class="title-area">
+    <h1>2048 MERGE REWARDS</h1>
+    <div class="badge-toast" id="toast">Unlocked: Bronze Medal!</div>
+  </div>
+
+  <div class="board-wrapper" id="boardWrapper">
+    <div class="grid" id="grid"></div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>2048 MERGE</h2>
+      <p>Swipe or use buttons to merge matching numbers and unlock higher reward ranks!</p>
+      <button class="btn-primary" id="startBtn">PLAY GAME</button>
+    </div>
+
+    <div class="overlay hidden" id="gameOverOverlay">
+      <h2>NO MORE MOVES</h2>
+      <p id="finalSummary">Final Score: 0 • Rank: Beginner</p>
+      <button class="btn-primary" id="retryBtn">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="ctrl-row">
+      <button class="ctrl-btn" data-dir="up">▲</button>
+    </div>
+    <div class="ctrl-row">
+      <button class="ctrl-btn" data-dir="left">◀</button>
+      <button class="ctrl-btn" data-dir="down">▼</button>
+      <button class="ctrl-btn" data-dir="right">▶</button>
+    </div>
+    <button class="restart-small" id="resetBtn">RESTART</button>
+  </div>
+
+  <script>
+    const gridEl = document.getElementById("grid");
+    const scoreEl = document.getElementById("score");
+    const bestEl = document.getElementById("best");
+    const rankEl = document.getElementById("rank");
+    const toastEl = document.getElementById("toast");
+    const startOverlay = document.getElementById("startOverlay");
+    const gameOverOverlay = document.getElementById("gameOverOverlay");
+    const finalSummary = document.getElementById("finalSummary");
+
+    let board = [];
+    let score = 0;
+    let best = Number(localStorage.getItem("merge2048_best") || 0);
+    let lastRank = "Beginner";
+    let toastTimer = null;
+
+    bestEl.textContent = best;
+
+    const ranks = [
+      { min: 0, name: "Beginner" },
+      { min: 250, name: "Bronze Medal" },
+      { min: 800, name: "Silver Trophy" },
+      { min: 2000, name: "Gold Crown" },
+      { min: 5000, name: "Diamond Master" }
+    ];
+
+    function getRank(pts) {
+      let current = ranks[0].name;
+      for (const r of ranks) {
+        if (pts >= r.min) current = r.name;
+      }
+      return current;
+    }
+
+    function showToast(text) {
+      toastEl.textContent = text;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove("show");
+      }, 2200);
+    }
+
+    function initBoard() {
+      board = Array.from({ length: 4 }, () => Array(4).fill(0));
+      score = 0;
+      lastRank = "Beginner";
+      scoreEl.textContent = "0";
+      rankEl.textContent = "Beginner";
+      addRandomTile();
+      addRandomTile();
+      render();
+    }
+
+    function addRandomTile() {
+      const empty = [];
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          if (board[r][c] === 0) empty.push({ r, c });
+        }
+      }
+      if (!empty.length) return;
+      const spot = empty[Math.floor(Math.random() * empty.length)];
+      board[spot.r][spot.c] = Math.random() < 0.85 ? 2 : 4;
+    }
+
+    function render() {
+      gridEl.innerHTML = "";
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          const val = board[r][c];
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          if (val > 0) {
+            cell.textContent = val;
+            cell.setAttribute("data-val", val);
+          }
+          gridEl.appendChild(cell);
+        }
+      }
+
+      scoreEl.textContent = score;
+      if (score > best) {
+        best = score;
+        bestEl.textContent = best;
+        localStorage.setItem("merge2048_best", best);
+      }
+
+      const newRank = getRank(score);
+      rankEl.textContent = newRank;
+      if (newRank !== lastRank) {
+        lastRank = newRank;
+        showToast("Unlocked: " + newRank + "!");
+      }
+    }
+
+    function slideRow(row) {
+      let arr = row.filter(v => v !== 0);
+      for (let i = 0; i < arr.length - 1; i++) {
+        if (arr[i] === arr[i + 1]) {
+          arr[i] *= 2;
+          score += arr[i];
+          arr[i + 1] = 0;
+        }
+      }
+      arr = arr.filter(v => v !== 0);
+      while (arr.length < 4) arr.push(0);
+      return arr;
+    }
+
+    function move(dir) {
+      if (!startOverlay.classList.contains("hidden") || !gameOverOverlay.classList.contains("hidden")) return;
+
+      const prev = JSON.stringify(board);
+
+      if (dir === "left") {
+        for (let r = 0; r < 4; r++) {
+          board[r] = slideRow(board[r]);
+        }
+      } else if (dir === "right") {
+        for (let r = 0; r < 4; r++) {
+          board[r] = slideRow([...board[r]].reverse()).reverse();
+        }
+      } else if (dir === "up") {
+        for (let c = 0; c < 4; c++) {
+          let col = [board[0][c], board[1][c], board[2][c], board[3][c]];
+          col = slideRow(col);
+          for (let r = 0; r < 4; r++) board[r][c] = col[r];
+        }
+      } else if (dir === "down") {
+        for (let c = 0; c < 4; c++) {
+          let col = [board[3][c], board[2][c], board[1][c], board[0][c]];
+          col = slideRow(col);
+          for (let r = 0; r < 4; r++) board[3 - r][c] = col[r];
+        }
+      }
+
+      if (JSON.stringify(board) !== prev) {
+        addRandomTile();
+        render();
+        if (isGameOver()) {
+          finalSummary.textContent = `Final Score: ${score} • Rank: ${getRank(score)}`;
+          gameOverOverlay.classList.remove("hidden");
+        }
+      }
+    }
+
+    function isGameOver() {
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          if (board[r][c] === 0) return false;
+          if (c < 3 && board[r][c] === board[r][c + 1]) return false;
+          if (r < 3 && board[r][c] === board[r + 1][c]) return false;
+        }
+      }
+      return true;
+    }
+
+    document.getElementById("startBtn").addEventListener("click", () => {
+      startOverlay.classList.add("hidden");
+      initBoard();
+    });
+
+    document.getElementById("retryBtn").addEventListener("click", () => {
+      gameOverOverlay.classList.add("hidden");
+      initBoard();
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      startOverlay.classList.add("hidden");
+      gameOverOverlay.classList.add("hidden");
+      initBoard();
+    });
+
+    document.querySelectorAll(".ctrl-btn").forEach(btn => {
+      btn.addEventListener("click", () => move(btn.dataset.dir));
+    });
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "ArrowUp") move("up");
+      if (e.key === "ArrowDown") move("down");
+      if (e.key === "ArrowLeft") move("left");
+      if (e.key === "ArrowRight") move("right");
+    });
+
+    let touchStartX = 0;
+    let touchStartY = 0;
+    const boardWrapper = document.getElementById("boardWrapper");
+
+    boardWrapper.addEventListener("touchstart", e => {
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    boardWrapper.addEventListener("touchend", e => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 25) return;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        move(dx > 0 ? "right" : "left");
+      } else {
+        move(dy > 0 ? "down" : "up");
+      }
+    }, { passive: true });
+
+    initBoard();
+  </script>
+</body>
+    </html>
